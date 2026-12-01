@@ -1,0 +1,10 @@
+# Datos crudos: se vuelven a bajar con R/00_descargar.R (unos 625 MB + 1.300 MB extraidos)
+data-raw/servel_2012_2025/
+data-raw/historico_1989_2009/
+
+# R
+.Rhistory
+.RData
+.Rproj.user/
+*_cache/
+*_files/
