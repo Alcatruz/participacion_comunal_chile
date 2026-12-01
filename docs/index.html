@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Participación electoral comunal en Chile</title>
+<meta name="description" content="Mapa de la participación electoral por comuna en Chile, 1992 a 2025. Datos del Servel.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root {
+    --fg: #1d2733; --muted: #5b6672; --line: #e2e6eb; --bg: #ffffff; --panel: #f7f8fa;
+    --accent: #1f4e79; --sin-dato: #c3c9d0;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; flex-direction: column;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--fg); background: var(--bg); font-size: 15px; line-height: 1.4;
+  }
+  header { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 1.15rem; font-weight: 650; }
+  header p { margin: 3px 0 0; color: var(--muted); font-size: .88rem; }
+  a { color: var(--accent); }
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 390px; }
+  #mapa { height: 100%; background: #e9eef3; }
+  aside { overflow-y: auto; padding: 14px 16px 24px; border-left: 1px solid var(--line); background: var(--panel); }
+  label.campo { display: block; font-size: .8rem; color: var(--muted); margin: 0 0 4px; text-transform: uppercase; letter-spacing: .04em; }
+  select, input[type=search] {
+    width: 100%; font: inherit; padding: 7px 9px; border: 1px solid #c9d0d8; border-radius: 6px; background: #fff; color: var(--fg);
+  }
+  .fila { margin-bottom: 12px; }
+  .check { display: flex; gap: 8px; align-items: center; font-size: .88rem; color: var(--muted); margin-top: 6px; }
+  .nacional { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+  .nacional .cifra { font-size: 1.9rem; font-weight: 700; line-height: 1.1; }
+  .nacional .sub { color: var(--muted); font-size: .85rem; }
+  .leyenda .barra { height: 12px; border-radius: 3px; margin: 6px 0 3px; }
+  .leyenda .marcas { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); }
+  .leyenda .nota { font-size: .78rem; color: var(--muted); margin-top: 3px; }
+  .tarjeta { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+  .tarjeta h2 { margin: 0; font-size: 1.05rem; }
+  .tarjeta .region { color: var(--muted); font-size: .85rem; margin-bottom: 8px; }
+  .datos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: .88rem; }
+  .datos b { display: block; font-size: 1.05rem; }
+  .vacio { color: var(--muted); font-size: .9rem; }
+  svg text { font-family: inherit; }
+  .ranking { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: .85rem; }
+  .ranking h3 { font-size: .8rem; color: var(--muted); margin: 0 0 4px; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+  .ranking ol { margin: 0; padding-left: 18px; }
+  .ranking li { cursor: pointer; }
+  .ranking li:hover { text-decoration: underline; }
+  .notas { font-size: .8rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; margin-top: 14px; }
+  .notas p { margin: 0 0 6px; }
+  .leaflet-tooltip { font-size: .85rem; }
+  @media (max-width: 860px) {
+    main { display: block; }
+    #mapa { height: 62vh; }
+    aside { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Participación electoral por comuna en Chile, 1992–2025</h1>
+  <p>34 elecciones de alcance nacional con datos del Servel. Base, código y análisis en
+    <a href="https://github.com/Alcatruz/participacion_comunal_chile">el repositorio</a> y en
+    <a href="https://github.com/Alcatruz/participacion_comunal_chile/blob/main/post/participacion_comunal.md">el post</a>.</p>
+</header>
+<main>
+  <div id="mapa" role="region" aria-label="Mapa de participación por comuna"></div>
+  <aside>
+    <div class="fila">
+      <label class="campo" for="eleccion">Elección</label>
+      <select id="eleccion"></select>
+      <label class="check"><input type="checkbox" id="fija"> Escala común de 0 a 100% para comparar elecciones</label>
+    </div>
+    <div class="nacional">
+      <div class="sub" id="regimen"></div>
+      <div class="cifra" id="nac">–</div>
+      <div class="sub">participación nacional (votantes sobre inscritos en Chile)</div>
+    </div>
+    <div class="fila leyenda">
+      <label class="campo">Participación comunal</label>
+      <div class="barra" id="barra"></div>
+      <div class="marcas"><span id="lmin"></span><span id="lmed"></span><span id="lmax"></span></div>
+      <div class="nota" id="lnota"></div>
+    </div>
+    <div class="fila">
+      <label class="campo" for="buscar">Buscar comuna</label>
+      <input type="search" id="buscar" list="lista-comunas" placeholder="Escribe una comuna" autocomplete="off">
+      <datalist id="lista-comunas"></datalist>
+    </div>
+    <div class="tarjeta" id="tarjeta"><p class="vacio">Haz clic en una comuna para ver su serie desde 1992.</p></div>
+    <div class="ranking">
+      <div><h3>Más alta</h3><ol id="top"></ol></div>
+      <div><h3>Más baja</h3><ol id="bottom"></ol></div>
+    </div>
+    <div class="notas">
+      <p><b>Cómo leer.</b> Hasta 2010 la inscripción era voluntaria y la tasa se calcula sobre inscritos, por eso no se compara directamente con las elecciones posteriores. Desde 2012 el denominador es el padrón completo. El voto fue voluntario entre 2012 y 2021 y obligatorio desde 2022, salvo en las primarias.</p>
+      <p><b>Datos.</b> Votantes son votos emitidos en Chile (válidos, nulos y blancos). Antártica va sumada a Cabo de Hornos. En 2023 (Consejo Constitucional) se suman las dos papeletas; Alto Biobío queda sin tasa porque los votantes superan a los inscritos. Pobreza por ingresos 2017 según la estimación comunal del Ministerio de Desarrollo Social y Familia.</p>
+      <p>Fuente: Servicio Electoral de Chile. Polígonos comunales del paquete chilemapas.</p>
+    </div>
+  </aside>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  const PALETA = ["#ffffcc", "#c7e9b4", "#7fcdbb", "#41b6c4", "#1d91c0", "#225ea8", "#0c2c84"];
+  const SIN_DATO = "#c3c9d0";
+  const COLOR_TIPO = { municipal: "#c0504d", primaria_presidencial: "#8c8c8c" };
+  const COLOR_NACIONAL = "#1f4e79";
+
+  let D = null, capa = null, mapa = null, capas = {};
+  let eleccion = "2025_pres", comunaSel = null, escalaFija = false, dominio = [0, 100];
+
+  const $ = (id) => document.getElementById(id);
+  const num = (x) => x == null ? "–" : Number(x).toLocaleString("es-CL");
+  const pct = (x, d = 1) => x == null ? "sin dato" : Number(x).toLocaleString("es-CL", { minimumFractionDigits: d, maximumFractionDigits: d }) + "%";
+
+  function rgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; }
+  function color(t) {
+    t = Math.max(0, Math.min(1, t));
+    const n = PALETA.length - 1, i = Math.min(Math.floor(t * n), n - 1), f = t * n - i;
+    const a = rgb(PALETA[i]), b = rgb(PALETA[i + 1]);
+    return "rgb(" + a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(",") + ")";
+  }
+  function valor(cut, id) { const r = D.datos[id || eleccion] && D.datos[id || eleccion][cut]; return r ? r[0] : null; }
+  function grupoTipo(t) { return COLOR_TIPO[t] || COLOR_NACIONAL; }
+
+  function cuantil(v, p) { const s = v.slice().sort((a, b) => a - b); const i = (s.length - 1) * p; const lo = Math.floor(i); return s[lo] + (s[Math.ceil(i)] - s[lo]) * (i - lo); }
+  function calcularDominio() {
+    if (escalaFija) { dominio = [0, 100]; return; }
+    const v = Object.values(D.datos[eleccion]).map(r => r[0]).filter(x => x != null);
+    dominio = [Math.floor(cuantil(v, 0.05)), Math.ceil(cuantil(v, 0.95))];
+    if (dominio[1] - dominio[0] < 5) dominio = [dominio[0] - 2, dominio[1] + 3];
+  }
+
+  function estilo(f) {
+    const cut = f.properties.cut, v = valor(cut), sel = cut === comunaSel;
+    return {
+      weight: sel ? 2.4 : 0.4, color: sel ? "#111" : "#ffffff", opacity: 1,
+      fillOpacity: v == null ? 0.5 : 0.88,
+      fillColor: v == null ? SIN_DATO : color((v - dominio[0]) / (dominio[1] - dominio[0]))
+    };
+  }
+
+  function elec(id) { return D.elecciones.find(e => e.id === id); }
+
+  function actualizar() {
+    calcularDominio();
+    capa.setStyle(estilo);
+    if (comunaSel && capas[comunaSel]) capas[comunaSel].bringToFront();
+    const e = elec(eleccion);
+    $("nac").textContent = pct(e.nac);
+    $("regimen").textContent = e.etiqueta + " · " + e.regimen;
+    $("barra").style.background = "linear-gradient(to right," + PALETA.join(",") + ")";
+    $("lmin").textContent = dominio[0] + "%";
+    $("lmed").textContent = Math.round((dominio[0] + dominio[1]) / 2) + "%";
+    $("lmax").textContent = dominio[1] + "%";
+    $("lnota").textContent = escalaFija ? "Escala común a todas las elecciones." :
+      "Escala ajustada a esta elección (percentiles 5 y 95 de las comunas). Gris = sin dato.";
+    ranking();
+    tarjeta();
+    history.replaceState(null, "", "#e=" + eleccion + (comunaSel ? "&c=" + comunaSel : ""));
+  }
+
+  function ranking() {
+    const filas = Object.entries(D.datos[eleccion]).filter(([, r]) => r[0] != null).sort((a, b) => b[1][0] - a[1][0]);
+    const li = ([cut, r]) => '<li data-cut="' + cut + '">' + D.comunas[cut].n + " · " + pct(r[0], 0) + "</li>";
+    $("top").innerHTML = filas.slice(0, 5).map(li).join("");
+    $("bottom").innerHTML = filas.slice(-5).reverse().map(li).join("");
+  }
+
+  function seleccionar(cut, centrar) {
+    comunaSel = cut;
+    if (centrar && capas[cut]) mapa.fitBounds(capas[cut].getBounds(), { maxZoom: 10, padding: [30, 30] });
+    actualizar();
+  }
+
+  function tarjeta() {
+    const t = $("tarjeta");
+    if (!comunaSel) { t.innerHTML = '<p class="vacio">Haz clic en una comuna para ver su serie desde 1992.</p>'; return; }
+    const c = D.comunas[comunaSel], r = D.datos[eleccion][comunaSel];
+    const filas = Object.entries(D.datos[eleccion]).filter(([, x]) => x[0] != null).sort((a, b) => b[1][0] - a[1][0]);
+    const pos = filas.findIndex(([k]) => k === comunaSel);
+    t.innerHTML =
+      "<h2>" + c.n + "</h2>" +
+      '<div class="region">' + (c.r || "") + (c.p != null ? " · pobreza por ingresos 2017 " + pct(c.p) + " (" + c.q + ")" : "") + "</div>" +
+      '<div class="datos">' +
+      "<div>Participación<b>" + pct(r ? r[0] : null) + "</b></div>" +
+      "<div>Lugar<b>" + (pos >= 0 ? (pos + 1) + " de " + filas.length : "–") + "</b></div>" +
+      "<div>Inscritos<b>" + num(r ? r[1] : null) + "</b></div>" +
+      "<div>Votantes<b>" + num(r ? r[2] : null) + "</b></div>" +
+      "</div>" + grafico(comunaSel);
+  }
+
+  // Serie de la comuna (puntos) y nacional (línea gris) en todas las elecciones
+  function grafico(cut) {
+    const W = 356, H = 190, m = { l: 30, r: 8, t: 14, b: 22 };
+    const t0 = Date.parse("1991-06-01"), t1 = Date.parse("2026-06-01");
+    const x = (f) => m.l + (Date.parse(f) - t0) / (t1 - t0) * (W - m.l - m.r);
+    const y = (v) => m.t + (1 - v / 100) * (H - m.t - m.b);
+    let s = '<svg viewBox="0 0 ' + W + " " + H + '" width="100%" role="img" aria-label="Serie de participación de la comuna" style="margin-top:10px">';
+    const bandas = [["1991-06-01", "2012-01-31", "#eef0f3"], ["2022-03-01", "2026-06-01", "#eef0f3"]];
+    bandas.forEach(([a, b, col]) => { s += '<rect x="' + x(a) + '" y="' + m.t + '" width="' + (x(b) - x(a)) + '" height="' + (H - m.t - m.b) + '" fill="' + col + '"/>'; });
+    [0, 25, 50, 75, 100].forEach(v => {
+      s += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#dde2e8" stroke-width="0.6"/>';
+      s += '<text x="' + (m.l - 4) + '" y="' + (y(v) + 3) + '" font-size="9" text-anchor="end" fill="#5b6672">' + v + "</text>";
+    });
+    [1994, 2002, 2010, 2018, 2026].forEach(a => {
+      s += '<text x="' + x(a + "-01-01") + '" y="' + (H - 6) + '" font-size="9" text-anchor="middle" fill="#5b6672">' + a + "</text>";
+    });
+    const gen = D.elecciones.filter(e => e.tipo !== "primaria_presidencial");
+    const linea = (pts) => pts.length ? '<polyline fill="none" points="' + pts.map(p => p.join(",")).join(" ") + '"' : "";
+    s += linea(gen.filter(e => e.nac != null).map(e => [x(e.fecha), y(e.nac)])) + ' stroke="#9aa3ad" stroke-width="1.2" stroke-dasharray="3,2"/>';
+    s += linea(gen.filter(e => valor(cut, e.id) != null).map(e => [x(e.fecha), y(valor(cut, e.id))])) + ' stroke="#33414f" stroke-width="1"/>';
+    D.elecciones.forEach(e => {
+      const v = valor(cut, e.id); if (v == null) return;
+      const actual = e.id === eleccion;
+      s += '<circle cx="' + x(e.fecha) + '" cy="' + y(v) + '" r="' + (actual ? 5 : 3) + '" fill="' + grupoTipo(e.tipo) + '"' +
+        (actual ? ' stroke="#111" stroke-width="1.6"' : "") + "><title>" + e.etiqueta + ": " + pct(v) + "</title></circle>";
+    });
+    s += "</svg>";
+    s += '<div style="font-size:.75rem;color:#5b6672">Puntos: comuna (azul nacional, rojo municipal, gris primaria). Línea punteada: total del país. Fondo gris: voto obligatorio.</div>';
+    return s;
+  }
+
+  function llenarSelector() {
+    const sel = $("eleccion");
+    const periodos = [
+      ["2022–2025 · voto obligatorio (primaria voluntaria)", "2022-01-01", "2027-01-01"],
+      ["2012–2021 · voto voluntario", "2012-01-01", "2022-01-01"],
+      ["1992–2010 · inscripción voluntaria", "1900-01-01", "2012-01-01"]];
+    periodos.forEach(([nombre, a, b]) => {
+      const og = document.createElement("optgroup"); og.label = nombre;
+      D.elecciones.filter(e => e.fecha >= a && e.fecha < b).reverse().forEach(e => {
+        const o = document.createElement("option"); o.value = e.id; o.textContent = e.etiqueta; og.appendChild(o);
+      });
+      sel.appendChild(og);
+    });
+    sel.value = eleccion;
+    sel.addEventListener("change", () => { eleccion = sel.value; actualizar(); });
+  }
+
+  function leerHash() {
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (h.get("e") && D.datos[h.get("e")]) eleccion = h.get("e");
+    if (h.get("c") && D.comunas[h.get("c")]) comunaSel = h.get("c");
+  }
+
+  Promise.all([
+    fetch("data/participacion.json").then(r => r.json()),
+    fetch("data/comunas.geojson").then(r => r.json())
+  ]).then(([datos, geo]) => {
+    D = datos;
+    leerHash();
+    llenarSelector();
+
+    const dl = $("lista-comunas");
+    const porNombre = {};
+    Object.entries(D.comunas).sort((a, b) => a[1].n.localeCompare(b[1].n, "es")).forEach(([cut, c]) => {
+      porNombre[c.n.toLowerCase()] = cut;
+      const o = document.createElement("option"); o.value = c.n; dl.appendChild(o);
+    });
+    $("buscar").addEventListener("change", (ev) => {
+      const cut = porNombre[ev.target.value.trim().toLowerCase()];
+      if (cut) seleccionar(cut, true);
+    });
+    $("fija").addEventListener("change", (ev) => { escalaFija = ev.target.checked; actualizar(); });
+    ["top", "bottom"].forEach(id => $(id).addEventListener("click", (ev) => {
+      const li = ev.target.closest("li"); if (li) seleccionar(li.dataset.cut, true);
+    }));
+
+    // Sin mapa base: los poligonos comunales cubren el territorio
+    mapa = L.map("mapa", { zoomSnap: 0.25, minZoom: 3, maxZoom: 13 });
+    mapa.attributionControl.addAttribution("Servel · chilemapas");
+    capa = L.geoJSON(geo, {
+      style: estilo,
+      onEachFeature: (f, l) => {
+        const cut = f.properties.cut;
+        capas[cut] = l;
+        l.bindTooltip(() => "<b>" + (D.comunas[cut] ? D.comunas[cut].n : cut) + "</b><br>" + pct(valor(cut)), { sticky: true });
+        l.on("mouseover", () => { if (cut !== comunaSel) l.setStyle({ weight: 1.6, color: "#333" }); });
+        l.on("mouseout", () => { if (cut !== comunaSel) l.setStyle(estilo(f)); });
+        l.on("click", () => seleccionar(cut, false));
+      }
+    }).addTo(mapa);
+    if (comunaSel && capas[comunaSel]) mapa.fitBounds(capas[comunaSel].getBounds(), { maxZoom: 10, padding: [30, 30] });
+    else mapa.fitBounds([[-55.9, -75.8], [-17.5, -66.3]]);
+    actualizar();
+  }).catch(err => {
+    $("tarjeta").innerHTML = '<p class="vacio">No se pudieron cargar los datos (' + err.message + ").</p>";
+  });
+})();
+</script>
+</body>
+</html>

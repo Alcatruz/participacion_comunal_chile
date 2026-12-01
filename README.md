@@ -2,6 +2,8 @@
 
 Base de datos de participación electoral por comuna para 35 elecciones de alcance nacional, desde la presidencial de 1989 hasta la segunda vuelta presidencial de 2025. Cada fila es una comuna en una elección, con inscritos, votantes y tasa de participación.
 
+**Mapa interactivo:** https://alcatruz.github.io/participacion_comunal_chile/ · **Post:** [post/participacion_comunal.md](post/participacion_comunal.md)
+
 La base cubre tres regímenes electorales:
 
 | Período | Inscripción | Voto | Denominador de la tasa |
@@ -24,8 +26,10 @@ R/00_descargar.R                     baja los datos crudos del Servel
 R/01_construir_base.R                arma la base
 R/02_validar.R                       chequeos contra totales nacionales y contra la base 2016–2021
 R/03_analisis.R                      figuras y tablas del post
+R/04_web.R                           datos y polígonos del mapa interactivo
 output/                              totales nacionales, tablas y figuras
 post/participacion_comunal.md        post con el análisis
+docs/                                mapa interactivo (GitHub Pages)
 ```
 
 ## Variables
@@ -76,6 +80,7 @@ source("R/00_descargar.R")       # ~625 MB de descarga
 source("R/01_construir_base.R")
 source("R/02_validar.R")
 source("R/03_analisis.R")
+source("R/04_web.R")             # regenera docs/data/ para el mapa
 ```
 
-Requiere R 4.x con `dplyr`, `rvest`, `readxl`, `curl`, `chilemapas` y `ggplot2`, y `tar.exe` de Windows (bsdtar) para descomprimir los `.rar`.
+Requiere R 4.x con `dplyr`, `rvest`, `readxl`, `curl`, `chilemapas`, `ggplot2`, `sf`, `rmapshaper` y `jsonlite`, y `tar.exe` de Windows (bsdtar) para descomprimir los `.rar`.
