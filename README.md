@@ -4,6 +4,10 @@ Base de datos de participación electoral por comuna para 35 elecciones de alcan
 
 **Mapa interactivo:** https://alcatruz.github.io/participacion_comunal_chile/ · **Post:** [post/participacion_comunal.md](post/participacion_comunal.md)
 
+![Participación electoral en Chile, 1992–2025](output/figuras/fig1_serie_nacional.png)
+
+La participación se mantuvo entre 86% y 91% de los inscritos hasta 2010, cayó a 43% con el voto voluntario en 2012 (34,9% en la municipal de 2016) y volvió a cerca de 85% con el voto obligatorio desde 2022. Antes de 2012 la tasa es sobre inscritos y después sobre el padrón completo, así que los dos tramos no se comparan directamente. La figura la genera `R/03_analisis.R`.
+
 La base cubre tres regímenes electorales:
 
 | Período | Inscripción | Voto | Denominador de la tasa |
