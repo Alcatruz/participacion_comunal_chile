@@ -1,6 +1,7 @@
 # 01_construir_base.R
 # Arma la base comunal de participacion electoral 1989-2025 a partir de los
-# archivos crudos que baja R/00_descargar.R.
+# archivos crudos de la carpeta DIR_CRUDOS (ver R/00_config.R), que completa y
+# verifica R/00_descargar.R.
 #
 # Salida: data/participacion_comunal.csv y data/participacion_comunal.rds
 #   Una fila por comuna y eleccion. Variables:
@@ -44,7 +45,26 @@ suppressPackageStartupMessages({
   library(rvest)
 })
 
+source("R/00_config.R")   # DIR_CRUDOS (carpeta en Drive) y DIR_CACHE
 elec <- read.csv("data-raw/elecciones.csv", stringsAsFactors = FALSE)
+
+# Descomprime un .rar o .zip de la carpeta de crudos en la cache local (una vez)
+bsdtar <- file.path(Sys.getenv("WINDIR"), "System32", "tar.exe")
+if (!file.exists(bsdtar)) bsdtar <- Sys.which("bsdtar")
+extraer <- function(id, origen, sub = "principal") {
+  dir_a <- file.path(DIR_CRUDOS, "servel_2012_2025", id)
+  if (sub == "complemento") dir_a <- file.path(dir_a, "complemento")
+  archivo <- file.path(dir_a, basename(origen))
+  dir_x <- file.path(DIR_CACHE, id, sub)
+  if (!dir.exists(dir_x) || !length(list.files(dir_x))) {
+    if (!file.exists(archivo)) stop("Falta ", archivo, ". Correr R/00_descargar.R")
+    dir.create(dir_x, recursive = TRUE, showWarnings = FALSE)
+    res <- system2(bsdtar, c("-xf", shQuote(normalizePath(archivo)), "-C", shQuote(normalizePath(dir_x))),
+                   stdout = TRUE, stderr = TRUE)
+    if (length(res)) message("  bsdtar: ", paste(res, collapse = " "))
+  }
+  dir_x
+}
 
 # ---------------------------------------------------------------------------
 # Utilidades
@@ -77,7 +97,7 @@ leer_tabla_comunal <- function(archivo) {
 }
 
 leer_historico <- function(id) {
-  dir_e <- file.path("data-raw", "historico_1989_2009", id)
+  dir_e <- file.path(DIR_CRUDOS, "historico_1989_2009", id)
   out <- list()
   for (z in 201:219) {
     m <- leer_tabla_comunal(file.path(dir_e, sprintf("mcomuna%d.htm", z)))
@@ -101,7 +121,7 @@ leer_historico <- function(id) {
 # 2. Archivos Servel 2012-2025 (hoja "Participacion", nivel mesa)
 # ---------------------------------------------------------------------------
 
-leer_s3 <- function(id, dir_x = file.path("data-raw", "servel_2012_2025", id, "extraido")) {
+leer_s3 <- function(id, dir_x) {
   xl <- list.files(dir_x, pattern = "\\.xlsx$", recursive = TRUE, full.names = TRUE)
   hoja <- NULL
   for (f in xl) {
@@ -153,10 +173,10 @@ crudo <- list()
 for (i in seq_len(nrow(elec))) {
   e <- elec[i, ]
   message(e$id)
-  d <- if (e$fuente == "historico") leer_historico(e$id) else leer_s3(e$id)
+  d <- if (e$fuente == "historico") leer_historico(e$id) else leer_s3(e$id, extraer(e$id, e$origen))
   # Limpieza 7: en 2023_cc se suman los votantes de la papeleta de pueblos indigenas
   if (!is.na(e$complemento) && e$complemento != "") {
-    comp <- leer_s3(e$id, file.path("data-raw", "servel_2012_2025", e$id, "complemento", "extraido"))
+    comp <- leer_s3(e$id, extraer(e$id, e$complemento, "complemento"))
     extra <- comp$votantes[match(paste(d$region_servel, d$comuna_servel),
                                  paste(comp$region_servel, comp$comuna_servel))]
     if (sum(comp$votantes) != sum(extra, na.rm = TRUE)) stop("Complemento sin pareo completo en ", e$id)

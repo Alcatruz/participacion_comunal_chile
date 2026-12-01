@@ -10,6 +10,7 @@ suppressPackageStartupMessages({
   library(dplyr)
 })
 
+source("R/00_config.R")
 base <- readRDS("data/participacion_comunal.rds")
 elec <- read.csv("data-raw/elecciones.csv", stringsAsFactors = FALSE)
 elec <- elec[elec$id != "1989_pres", ]
@@ -34,7 +35,7 @@ message("comunas.geojson: ", nrow(m), " poligonos, ", round(file.size(f_geo) / 2
 # ---------------------------------------------------------------------------
 # Nombres con tildes y pobreza (planilla SAE 2017)
 # ---------------------------------------------------------------------------
-f_pob <- list.files("data-raw/pobreza_sae_2017", pattern = "xlsx$", full.names = TRUE)
+f_pob <- file.path(DIR_CRUDOS, ARCHIVO_POBREZA)
 pob <- as.data.frame(readxl::read_excel(f_pob, sheet = "Ingresos 2017", skip = 2))
 pob <- data.frame(nombre = pob[["Nombre comuna"]], region = pob[["Región"]],
                   pobreza = as.numeric(pob[["Porcentaje de personas en situación de pobreza por ingresos 2017"]]))

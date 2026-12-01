@@ -17,12 +17,14 @@ Las primarias presidenciales (2013, 2017, 2021 y 2025) son siempre voluntarias, 
 ## Archivos
 
 ```
+correr_todo.R                        corre el flujo completo
 data/participacion_comunal.csv       base final (también en .rds)
 data/pobreza_comunal_sae2017.csv     pobreza por ingresos comunal 2017 y quintil, usada en el análisis
 data-raw/elecciones.csv              listado de elecciones, fechas, régimen y origen de cada archivo
 data-raw/equivalencias_comunas.csv   nombres del Servel que no calzan con el nombre oficial
-data-raw/pobreza_sae_2017/           planilla original de pobreza comunal SAE 2017
-R/00_descargar.R                     baja los datos crudos del Servel
+data-raw/manifiesto_crudos.csv       cada archivo crudo con su tamaño, SHA-256 y URL de origen
+R/00_config.R                        dónde están los crudos y la caché
+R/00_descargar.R                     completa la carpeta de crudos y la verifica
 R/01_construir_base.R                arma la base
 R/02_validar.R                       chequeos contra totales nacionales y contra la base 2016–2021
 R/03_analisis.R                      figuras y tablas del post
@@ -75,12 +77,27 @@ Están documentadas en el encabezado de `R/01_construir_base.R`. En corto:
 
 ## Reproducir
 
-```r
-source("R/00_descargar.R")       # ~625 MB de descarga
-source("R/01_construir_base.R")
-source("R/02_validar.R")
-source("R/03_analisis.R")
-source("R/04_web.R")             # regenera docs/data/ para el mapa
+Desde la carpeta del repositorio:
+
+```
+Rscript correr_todo.R
 ```
 
-Requiere R 4.x con `dplyr`, `rvest`, `readxl`, `curl`, `chilemapas`, `ggplot2`, `sf`, `rmapshaper` y `jsonlite`, y `tar.exe` de Windows (bsdtar) para descomprimir los `.rar`.
+Corre en orden `R/00_descargar.R`, `01_construir_base.R`, `02_validar.R`, `03_analisis.R` y `04_web.R`, y guarda las versiones de R y de los paquetes en `output/sessionInfo.txt`.
+
+**Datos crudos.** No están en el repositorio. Viven en una carpeta aparte, `participacion_comunal_chile_datos`, que en el equipo del autor está en Google Drive (`G:\Mi unidad\participacion_comunal_chile_datos`). Tiene cuatro partes:
+
+```
+servel_2012_2025/      21 archivos .rar y .zip del Servel (2023_cc trae además la papeleta indígena)
+historico_1989_2009/   570 páginas del sitio histórico, 38 por elección
+pobreza_sae_2017/      planilla de pobreza comunal 2017
+base_previa/           base 2016–2021 armada en 2022, solo para la validación (no se descarga)
+```
+
+`R/00_config.R` busca esa carpeta en la variable de entorno `PARTICIPACION_CRUDOS`, después en Google Drive (`G:/Mi unidad` o `G:/My Drive`) y por último en `data-raw/crudos/`. Para usar otra ubicación basta con agregar una línea a `~/.Renviron`, por ejemplo `PARTICIPACION_CRUDOS=D:/datos/participacion_comunal_chile_datos`.
+
+Si la carpeta no existe o le faltan archivos, `R/00_descargar.R` los baja de las fuentes originales (unos 650 MB) y compara cada uno con `data-raw/manifiesto_crudos.csv`. Si el Servel cambió algún archivo, el script avisa cuál.
+
+Los `.rar` y `.zip` se descomprimen una sola vez en una caché local, fuera de Drive y de OneDrive (`%LOCALAPPDATA%\R\cache\R\participacion_comunal_chile`, unos 1,3 GB). Se puede borrar; se vuelve a crear sola.
+
+Requiere R 4.x con `dplyr`, `rvest`, `readxl`, `curl`, `digest`, `chilemapas`, `ggplot2`, `sf`, `rmapshaper` y `jsonlite`, y `tar.exe` de Windows (bsdtar) para descomprimir los `.rar`. En otro sistema sirve `bsdtar` de libarchive.

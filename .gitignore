@@ -1,6 +1,6 @@
-# Datos crudos: se vuelven a bajar con R/00_descargar.R (unos 625 MB + 1.300 MB extraidos)
-data-raw/servel_2012_2025/
-data-raw/historico_1989_2009/
+# Datos crudos: viven en la carpeta de Google Drive (ver R/00_config.R).
+# Si no hay Drive, R/00_descargar.R los baja aqui.
+data-raw/crudos/
 
 # R
 .Rhistory

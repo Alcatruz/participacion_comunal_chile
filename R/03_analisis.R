@@ -3,7 +3,7 @@
 #
 # Indicador socioeconomico: tasa de pobreza por ingresos comunal 2017,
 # estimacion para areas pequenas (SAE) del Ministerio de Desarrollo Social y
-# Familia, sobre Casen 2017. Archivo en data-raw/pobreza_sae_2017/.
+# Familia, sobre Casen 2017. Archivo en la carpeta de crudos (R/00_config.R).
 # Las comunas se agrupan en quintiles de pobreza (Q1 = menos pobres,
 # Q5 = mas pobres). La participacion de cada quintil es la suma de votantes
 # sobre la suma de inscritos de sus comunas.
@@ -13,6 +13,7 @@ suppressPackageStartupMessages({
   library(ggplot2)
 })
 
+source("R/00_config.R")
 base <- readRDS("data/participacion_comunal.rds")
 base <- base[!is.na(base$participacion), ]   # fuera 1989, sin inscritos por comuna
 base$fecha <- as.Date(base$fecha)
@@ -23,7 +24,7 @@ clave <- function(x) gsub("[^A-Z]", "", gsub("\\(.*\\)", "", iconv(toupper(trimw
 # ---------------------------------------------------------------------------
 # Pobreza comunal SAE 2017
 # ---------------------------------------------------------------------------
-f_pob <- list.files("data-raw/pobreza_sae_2017", pattern = "xlsx$", full.names = TRUE)
+f_pob <- file.path(DIR_CRUDOS, ARCHIVO_POBREZA)
 pob <- as.data.frame(readxl::read_excel(f_pob, sheet = "Ingresos 2017", skip = 2))
 pob <- data.frame(comuna_sae = pob[["Nombre comuna"]],
                   pobreza = as.numeric(pob[["Porcentaje de personas en situación de pobreza por ingresos 2017"]]))

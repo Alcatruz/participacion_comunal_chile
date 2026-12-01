@@ -5,6 +5,7 @@
 #   3. Comparacion comuna a comuna con la base previa 2016-2021
 #      (participacion_2016_2021_up.rds, armada en enero de 2022), si esta disponible.
 
+source("R/00_config.R")
 base <- readRDS("data/participacion_comunal.rds")
 dir.create("output", showWarnings = FALSE)
 
@@ -26,7 +27,7 @@ cat("\nComunas con participacion bajo 15% o sobre 98% (sin primarias):", nrow(ex
 print.data.frame(ext[order(ext$participacion), ], row.names = FALSE)
 
 # 3. Base previa 2016-2021 ------------------------------------------------------
-previa_ruta <- "G:/Mi unidad/participacion_2016_2021_up.rds"
+previa_ruta <- file.path(DIR_CRUDOS, ARCHIVO_BASE_PREVIA)
 if (file.exists(previa_ruta)) {
   p <- as.data.frame(readRDS(previa_ruta))
   clave <- function(x) gsub("[^A-Z]", "", gsub("\\(.*\\)", "", iconv(toupper(trimws(x)), "UTF-8", "ASCII//TRANSLIT")))
